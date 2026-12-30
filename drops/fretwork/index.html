@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Fretwork — fret spacing, note names &amp; frequencies</title>
+<meta name="description" content="Type a scale length and Fretwork lays out every fret wire to scale, names each note and gives its frequency." />
+<meta name="theme-color" content="#061524" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23061524'/%3E%3Cg stroke='%233fd0ff' stroke-width='1.6'%3E%3Cpath d='M7 7v18M14 7v18M19 7v18M23 7v18M26 7v18'/%3E%3C/g%3E%3Cpath d='M4 16h24' stroke='%23ffb454' stroke-width='2'/%3E%3C/svg%3E" />
+<style>
+  :root{
+    --bg:#061524;
+    --bg2:#0a2038;
+    --panel:rgba(8,26,44,.88);
+    --line:rgba(88,170,225,.13);
+    --line2:rgba(88,170,225,.34);
+    --cyan:#3fd0ff;
+    --cyan-dim:#6f9fbf;
+    --amber:#ffb454;
+    --text:#cfe6f7;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    font-family:var(--mono);
+    font-size:14px;
+    line-height:1.45;
+    color:var(--text);
+    background-color:var(--bg);
+    background-image:
+      linear-gradient(rgba(88,170,225,.13) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(88,170,225,.13) 1px, transparent 1px),
+      linear-gradient(rgba(88,170,225,.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(88,170,225,.05) 1px, transparent 1px);
+    background-size:120px 120px, 120px 120px, 12px 12px, 12px 12px;
+    background-attachment:fixed;
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  ::selection{background:var(--cyan);color:#04121f}
+  .shell{max-width:1200px;margin:0 auto;padding:0 clamp(12px,2.4vw,26px) 70px}
+
+  /* ---------- top bar ---------- */
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:22px 0 12px;flex-wrap:wrap}
+  .brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .glyph{color:var(--amber);font-size:20px;line-height:1}
+  .brandname{font-size:clamp(17px,2.6vw,25px);letter-spacing:.32em;color:var(--cyan);font-weight:600}
+  .brandsub{font-size:10px;letter-spacing:.16em;color:var(--cyan-dim);text-transform:uppercase}
+  .status{display:flex;align-items:center;gap:8px;font-size:9.5px;letter-spacing:.22em;color:var(--cyan-dim);
+    border:1px solid var(--line2);padding:5px 10px;text-transform:uppercase}
+  .pulse{width:7px;height:7px;border-radius:50%;background:var(--cyan);animation:pulse 1.8s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(63,208,255,.55)}50%{opacity:.4;box-shadow:0 0 0 7px rgba(63,208,255,0)}}
+  @media (prefers-reduced-motion: reduce){ .pulse{animation:none} }
+
+  .rulerline{height:12px;border-bottom:1px solid var(--line2);margin-bottom:18px;
+    background-image:
+      repeating-linear-gradient(90deg, rgba(88,170,225,.85) 0 1px, transparent 1px 60px),
+      repeating-linear-gradient(90deg, rgba(88,170,225,.4) 0 1px, transparent 1px 12px);
+    background-size:auto 12px, auto 6px;
+    background-repeat:repeat-x;background-position:0 0;}
+
+  /* ---------- layout ---------- */
+  .cols{display:grid;grid-template-columns:282px minmax(0,1fr);gap:16px;align-items:start}
+  @media (max-width:880px){ .cols{grid-template-columns:1fr} }
+
+  .panel{position:relative;border:1px solid var(--line2);background:var(--panel)}
+  .panel::before,.panel::after{content:"";position:absolute;width:12px;height:12px;border:1px solid var(--cyan);opacity:.65;pointer-events:none}
+  .panel::before{top:0;left:0;border-right:0;border-bottom:0}
+  .panel::after{bottom:0;right:0;border-left:0;border-top:0}
+
+  .ptitle{margin:0 0 14px;font-size:9.5px;letter-spacing:.24em;text-transform:uppercase;
+    color:var(--cyan-dim);font-weight:400;display:flex;align-items:center;gap:9px}
+  .ptitle::after{content:"";flex:1;height:1px;background:var(--line2)}
+
+  .controls{padding:16px;position:sticky;top:14px}
+  @media (max-width:880px){ .controls{position:static} }
+
+  .field{margin-bottom:15px}
+  .field > label{display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+    font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--cyan-dim);margin-bottom:6px}
+  .field .val{color:var(--cyan);letter-spacing:.06em;font-size:10.5px;white-space:nowrap}
+
+  select,input[type=number]{
+    width:100%;background:#04121f;border:1px solid var(--line2);color:var(--text);
+    font-family:inherit;font-size:13px;padding:8px 10px;border-radius:0;outline:none;
+  }
+  select{appearance:none;-webkit-appearance:none;padding-right:28px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7' viewBox='0 0 10 7'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%233fd0ff' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 10px center}
+  select:focus,input[type=number]:focus{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan)}
+  input[type=number]{-moz-appearance:textfield}
+  input[type=number]::-webkit-outer-spin-button,
+  input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;display:block;width:100%;height:22px;
+    background:transparent;margin:6px 0 0;cursor:pointer;
+  }
+  input[type=range]:focus{outline:none}
+  input[type=range]::-webkit-slider-runnable-track{
+    height:4px;background-color:#0e2a44;border:1px solid var(--line2);
+    background-image:repeating-linear-gradient(90deg, rgba(111,159,191,.8) 0 1px, transparent 1px 9px);
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:11px;height:20px;margin-top:-9px;background:var(--amber);
+    border:1px solid #04121f;border-radius:0;
+  }
+  input[type=range]::-moz-range-track{
+    height:4px;background-color:#0e2a44;border:1px solid var(--line2);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:11px;height:20px;background:var(--amber);border:1px solid #04121f;border-radius:0;
+  }
+  input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--cyan)}
+
+  .strs{display:flex;flex-wrap:wrap;gap:5px}
+  .strbtn{
+    font-family:inherit;font-size:11px;letter-spacing:.06em;padding:5px 9px;cursor:pointer;
+    background:#04121f;border:1px solid var(--line2);color:var(--cyan-dim);
+  }
+  .strbtn:hover{border-color:var(--cyan);color:var(--cyan)}
+  .strbtn[aria-pressed="true"]{background:rgba(255,180,84,.16);border-color:var(--amber);color:var(--amber)}
+  .strbtn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+  .toggle{display:flex;align-items:center;gap:8px;font-size:9px;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--cyan-dim);cursor:pointer}
+  .toggle input{accent-color:var(--amber);width:14px;height:14px;margin:0}
+
+  /* ---------- stage ---------- */
+  .stage{display:flex;flex-direction:column;gap:16px;min-width:0}
+
+  .boardhead{display:flex;justify-content:space-between;align-items:center;gap:10px;
+    padding:9px 13px;border-bottom:1px solid var(--line2);
+    font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--cyan-dim);flex-wrap:wrap}
+  .boardhead .meta{color:var(--cyan);letter-spacing:.08em;white-space:nowrap}
+  .pluckbtn{
+    font-family:inherit;font-size:9px;letter-spacing:.2em;text-transform:uppercase;cursor:pointer;
+    background:#04121f;border:1px solid var(--amber);color:var(--amber);padding:5px 10px;
+  }
+  .pluckbtn:hover{background:rgba(255,180,84,.16)}
+  .pluckbtn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+  .boardwrap{padding:8px 10px 2px}
+  canvas{display:block;width:100%;cursor:crosshair;outline:none;touch-action:manipulation}
+  canvas:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
+
+  .readout{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:1px;
+    background:var(--line2);border-top:1px solid var(--line2)}
+  .cell{background:#081d33;padding:10px 12px;min-width:0}
+  .cell .k{font-size:8.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan-dim);margin-bottom:3px}
+  .cell .v{font-size:clamp(15px,2vw,20px);color:var(--cyan);font-variant-numeric:tabular-nums;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+  .cell .v small{font-size:9.5px;color:var(--cyan-dim);letter-spacing:.1em}
+  .cell.hot .v{color:var(--amber)}
+
+  /* ---------- log ---------- */
+  .loghead{display:flex;justify-content:space-between;align-items:center;gap:10px;
+    padding:10px 13px;border-bottom:1px solid var(--line2);
+    font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--cyan-dim)}
+  .logwrap{max-height:330px;overflow:auto;-webkit-overflow-scrolling:touch}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  thead th{position:sticky;top:0;background:#0a2038;text-align:left;font-size:8.5px;letter-spacing:.18em;
+    text-transform:uppercase;color:var(--cyan-dim);font-weight:400;padding:8px 12px;
+    border-bottom:1px solid var(--line2);white-space:nowrap;z-index:1}
+  tbody td{padding:6px 12px;border-bottom:1px solid rgba(88,170,225,.07);
+    font-variant-numeric:tabular-nums;white-space:nowrap}
+  tbody tr{cursor:pointer}
+  tbody tr:hover{background:rgba(63,208,255,.07)}
+  tbody tr[aria-selected="true"]{background:rgba(255,180,84,.13);color:var(--amber)}
+  tbody tr[aria-selected="true"] td{border-bottom-color:rgba(255,180,84,.3)}
+  .emptycell{padding:22px 12px;color:var(--cyan-dim);font-size:12px}
+
+  .hint{font-size:10px;line-height:1.85;letter-spacing:.05em;color:var(--cyan-dim);margin:14px 0 0}
+  .hint kbd{border:1px solid var(--line2);padding:1px 5px;font-family:inherit;font-size:9.5px;
+    color:var(--text);background:#04121f}
+  .hint b{color:var(--cyan);font-weight:400}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=IBM+Plex+Mono&display=swap" rel="stylesheet">
+<style>:root{--serif:'Instrument Serif',Georgia,serif;--disp:'Instrument Serif',Georgia,serif;--sans:'Instrument Serif',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace}html,body{font-family:'Instrument Serif',system-ui,sans-serif!important}</style>
+</head>
+<body>
+<div class="shell">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="glyph" aria-hidden="true">&#8962;</span>
+      <span class="brandname">FRETWORK</span>
+      <span class="brandsub">fret spacing &middot; note names &middot; frequencies</span>
+    </div>
+    <div class="status"><span class="pulse" aria-hidden="true"></span>live</div>
+  </header>
+
+  <div class="rulerline" aria-hidden="true"></div>
+
+  <div class="cols">
+
+    <aside class="panel controls">
+      <h2 class="ptitle">Parameters</h2>
+
+      <div class="field">
+        <label for="preset">Instrument</label>
+        <select id="preset"></select>
+      </div>
+
+      <div class="field">
+        <label for="scale">Scale length <span class="val" id="scaleVal">648 mm</span></label>
+        <input id="scale" type="number" min="100" max="2000" step="1" value="648" inputmode="decimal" autocomplete="off" />
+        <input id="scaleRange" type="range" min="100" max="2000" step="1" value="648" aria-label="Scale length slider, millimetres" />
+      </div>
+
+      <div class="field">
+        <label for="frets">Frets <span class="val" id="fretsVal">24</span></label>
+        <input id="frets" type="number" min="1" max="36" step="1" value="24" inputmode="numeric" autocomplete="off" />
+        <input id="fretsRange" type="range" min="1" max="36" step="1" value="24" aria-label="Number of frets slider" />
+      </div>
+
+      <div class="field">
+        <label for="a4">A4 reference <span class="val">Hz</span></label>
+        <input id="a4" type="number" min="380" max="500" step="0.1" value="440" inputmode="decimal" autocomplete="off" />
+      </div>
+
+      <div class="field">
+        <label>String <span class="val" id="stringVal">E2</span></label>
+        <div class="strs" id="strBox"></div>
+      </div>
+
+      <div class="field" style="margin-bottom:0">
+        <label class="toggle"><input id="audio" type="checkbox" checked /> pluck on select</label>
+      </div>
+    </aside>
+
+    <main class="stage">
+
+      <section class="panel" aria-label="Fretboard diagram">
+        <div class="boardhead">
+          <span>Fretboard &middot; to scale</span>
+          <span class="meta" id="boardMeta">648 mm &middot; 24 frets</span>
+          <button class="pluckbtn" id="pluck" type="button">&#9654; pluck</button>
+        </div>
+        <div class="boardwrap">
+          <canvas id="board" tabindex="0" role="img" aria-label="Fretboard drawn to scale. Use arrow keys to move across frets and strings."></canvas>
+        </div>
+        <div class="readout">
+          <div class="cell"><div class="k">Fret</div><div class="v" id="rFret">12</div></div>
+          <div class="cell hot"><div class="k">Note</div><div class="v" id="rNote">E3</div></div>
+          <div class="cell"><div class="k">Frequency</div><div class="v"><span id="rHz">164.81</span> <small>Hz</small></div></div>
+          <div class="cell"><div class="k">From nut</div><div class="v"><span id="rNut">324.0</span> <small>mm</small></div></div>
+          <div class="cell"><div class="k">From bridge</div><div class="v"><span id="rBridge">324.0</span> <small>mm</small></div></div>
+          <div class="cell"><div class="k">Gap to prev</div><div class="v"><span id="rGap">18.7</span> <small>mm</small></div></div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Fret table">
+        <div class="loghead">
+          <span>Readout log &mdash; <span id="logString">E2</span> string</span>
+          <button class="pluckbtn" id="copy" type="button" style="border-color:var(--line2);color:var(--cyan-dim)">copy tsv</button>
+        </div>
+        <div class="logwrap">
+          <table>
+            <thead>
+              <tr><th>Fret</th><th>Note</th><th>Nut &rarr; fret (mm)</th><th>Gap (mm)</th><th>Hz</th></tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <p class="hint">
+        Equal temperament: <b>d(n) = L &times; (1 &minus; 2<sup>&minus;n/12</sup>)</b>, measured from the nut.
+        Click the board to pick a fret &mdash; <kbd>&larr;</kbd> <kbd>&rarr;</kbd> move along the string,
+        <kbd>&uarr;</kbd> <kbd>&darr;</kbd> change string, <kbd>space</kbd> plucks it.
+      </p>
+
+    </main>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  var PRESETS = {
+    guitar: { label:'6-string guitar \u00b7 25.5 in', scale:648, strings:[40,45,50,55,59,64] },
+    gibson: { label:'guitar \u00b7 24.75 in', scale:628, strings:[40,45,50,55,59,64] },
+    dropd:  { label:'guitar \u00b7 drop D', scale:648, strings:[38,45,50,55,59,64] },
+    bass:   { label:'4-string bass \u00b7 34 in', scale:864, strings:[28,33,38,43] },
+    uke:    { label:'ukulele \u00b7 13.75 in', scale:350, strings:[67,60,64,69] },
+    mando:  { label:'mandolin \u00b7 13.75 in', scale:350, strings:[55,62,69,76] }
+  };
+  var FONT = 'ui-monospace, Menlo, Consolas, "Liberation Mono", monospace';
+
+  var state = { preset:'guitar', scale:648, frets:24, a4:440, string:0, fret:12, audio:true };
+
+  function $(id){ return document.getElementById(id); }
+  var canvas = $('board');
+  var ctx = canvas.getContext('2d');
+
+  var el = {
+    preset: $('preset'), scale: $('scale'), scaleRange: $('scaleRange'), scaleVal: $('scaleVal'),
+    frets: $('frets'), fretsRange: $('fretsRange'), fretsVal: $('fretsVal'),
+    a4: $('a4'), strBox: $('strBox'), stringVal: $('stringVal'), audio: $('audio'),
+    boardMeta: $('boardMeta'), tbody: $('tbody'), logString: $('logString'),
+    rFret: $('rFret'), rNote: $('rNote'), rHz: $('rHz'), rNut: $('rNut'), rBridge: $('rBridge'), rGap: $('rGap'),
+    pluck: $('pluck'), copy: $('copy')
+  };
+
+  /* ---------- maths ---------- */
+  function strings(){ return PRESETS[state.preset].strings; }
+  function noteName(m){ return NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1); }
+  function freqOf(m){ return state.a4 * Math.pow(2, (m - 69) / 12); }
+  function fretDist(n){ return state.scale * (1 - Math.pow(2, -n / 12)); }
+  function fmt(n, d){
+    var p = Math.pow(10, d);
+    return (Math.round(n * p) / p).toFixed(d);
+  }
+  function scaleOK(){
+    return isFinite(state.scale) && state.scale >= 100 && state.scale <= 2000;
+  }
+
+  /* ---------- canvas ---------- */
+  var lastW = 0;
+  var PADL = 44, PADR = 18, PADT = 26, PADB = 40;
+
+  function layout(){
+    var cssW = Math.max(260, Math.round(canvas.clientWidth || 0));
+    var cssH = Math.round(Math.max(180, Math.min(300, cssW * 0.40)));
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var pw = Math.round(cssW * dpr), ph = Math.round(cssH * dpr);
+    if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+    canvas.style.height = cssH + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { w: cssW, h: cssH };
+  }
+
+  function draw(){
+    var dims = layout();
+    var w = dims.w, h = dims.h;
+    var boardW = w - PADL - PADR;
+    var top = PADT, bot = h - PADB, H = bot - top;
+    var L = state.scale;
+
+    ctx.clearRect(0, 0, w, h);
+
+    if (!scaleOK()) {
+      ctx.setLineDash([5, 6]);
+      ctx.strokeStyle = 'rgba(88,170,225,.45)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(PADL + 0.5, top + 0.5, boardW - 1, H - 1);
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(111,159,191,.95)';
+      ctx.font = '12px ' + FONT;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('SET A SCALE LENGTH  (100 \u2013 2000 mm)', w / 2, (top + bot) / 2);
+      return;
+    }
+
+    function xOf(mm){ return PADL + (mm / L) * boardW; }
+
+    /* board plate */
+    ctx.fillStyle = 'rgba(10,32,56,.92)';
+    ctx.fillRect(PADL, top, boardW, H);
+
+    /* selected fret band */
+    if (state.fret >= 1 && state.fret <= state.frets) {
+      var bx1 = xOf(fretDist(state.fret - 1));
+      var bx2 = xOf(fretDist(state.fret));
+      ctx.fillStyle = 'rgba(255,180,84,.11)';
+      ctx.fillRect(bx1, top, Math.max(1, bx2 - bx1), H);
+    }
+
+    /* inlay dots */
+    var inlay = { 3:1, 5:1, 7:1, 9:1, 12:2, 15:1, 17:1, 19:1, 21:1, 24:2 };
+    for (var key in inlay) {
+      if (!Object.prototype.hasOwnProperty.call(inlay, key)) continue;
+      var fn = parseInt(key, 10);
+      if (fn > state.frets) continue;
+      var dx1 = xOf(fretDist(fn - 1)), dx2 = xOf(fretDist(fn));
+      if (dx2 - dx1 < 15) continue;
+      var cx = (dx1 + dx2) / 2;
+      var cy = top + H / 2;
+      ctx.fillStyle = 'rgba(120,200,240,.32)';
+      ctx.beginPath();
+      if (inlay[key] === 2) {
+        ctx.arc(cx, cy - H * 0.2, 3.2, 0, Math.PI * 2);
+        ctx.arc(cx, cy + H * 0.2, 3.2, 0, Math.PI * 2);
+      } else {
+        ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+
+    /* strings */
+    var arr = strings();
+    var ns = arr.length;
+    var yTop = top + 12, yBot = bot - 12;
+    for (var i = 0; i < ns; i++) {
+      var y = ns === 1 ? (top + bot) / 2 : yBot - (yBot - yTop) * (i / (ns - 1));
+      var selected = (i === state.string);
+      ctx.strokeStyle = selected ? 'rgba(63,208,255,.95)' : 'rgba(207,230,247,.42)';
+      ctx.lineWidth = 1 + (ns - 1 - i) * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(PADL, y);
+      ctx.lineTo(PADL + boardW, y);
+      ctx.stroke();
+
+      ctx.fillStyle = selected ? '#3fd0ff' : 'rgba(111,159,191,.95)';
+      ctx.font = '10px ' + FONT;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(noteName(arr[i]), PADL - 7, y);
+    }
+
+    /* fret wires */
+    for (var n = 1; n <= state.frets; n++) {
+      var x = xOf(fretDist(n));
+      ctx.strokeStyle = n === state.fret ? '#ffb454' : 'rgba(190,225,250,.5)';
+      ctx.lineWidth = n === state.fret ? 2.5 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x, bot);
+      ctx.stroke();
+    }
+
+    /* nut */
+    ctx.strokeStyle = '#cfe6f7';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(PADL + 2, top);
+    ctx.lineTo(PADL + 2, bot);
+    ctx.stroke();
+
+    /* bridge */
+    var xb = PADL + boardW;
+    ctx.strokeStyle = 'rgba(111,159,191,.75)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(xb - 1, top + H * 0.3);
+    ctx.lineTo(xb - 1, bot - H * 0.3);
+    ctx.stroke();
+
+    /* fret numbers above the board */
+    var lastBand = xOf(fretDist(state.frets)) - xOf(fretDist(state.frets - 1));
+    var need = Math.max(1, Math.ceil(26 / Math.max(1, lastBand)));
+    var nice = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16];
+    var step = 16;
+    for (var ni = 0; ni < nice.length; ni++) {
+      if (nice[ni] >= need) { step = nice[ni]; break; }
+    }
+    ctx.font = '10px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    for (var k = 1; k <= state.frets; k++) {
+      if (k % step !== 0 && k !== state.frets) continue;
+      var lx = (xOf(fretDist(k - 1)) + xOf(fretDist(k))) / 2;
+      if (lx < PADL - 2 || lx > PADL + boardW + 2) continue;
+      ctx.fillStyle = k === state.fret ? '#ffb454' : 'rgba(111,159,191,.9)';
+      ctx.fillText(String(k), lx, top - 5);
+    }
+
+    /* ruler */
+    var ry = bot + 12;
+    ctx.strokeStyle = 'rgba(88,170,225,.35)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(PADL, ry);
+    ctx.lineTo(PADL + boardW, ry);
+    ctx.stroke();
+
+    var steps = [10, 20, 25, 50, 100, 200, 250, 500];
+    var tstep = 500;
+    for (var si = 0; si < steps.length; si++) {
+      if (L / steps[si] <= 9) { tstep = steps[si]; break; }
+    }
+    var minor = tstep / 5;
+    ctx.font = '9px ' + FONT;
+    ctx.textBaseline = 'top';
+    var kk = 0;
+    while (kk * minor <= L + 1e-6) {
+      var mm = kk * minor;
+      var rx = xOf(mm);
+      var major = (kk % 5 === 0);
+      ctx.strokeStyle = major ? 'rgba(88,170,225,.8)' : 'rgba(88,170,225,.32)';
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx, ry + (major ? 7 : 3));
+      ctx.stroke();
+      if (major) {
+        ctx.fillStyle = 'rgba(111,159,191,.95)';
+        ctx.textAlign = (rx > w - 34) ? 'right' : (rx < PADL + 12 ? 'left' : 'center');
+        ctx.fillText(String(Math.round(mm)), rx, ry + 9);
+      }
+      kk++;
+    }
+  }
+
+  /* ---------- audio ---------- */
+  var ac = null;
+  function pluck(freq) {
+    if (!state.audio) return;
+    try {
+      if (!ac) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        ac = new AC();
+      }
+      if (ac.state === 'suspended' && ac.resume) ac.resume();
+      var t = ac.currentTime;
+      var out = ac.createGain();
+      var filt = ac.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.value = Math.min(7000, Math.max(1200, freq * 9));
+      out.connect(filt);
+      filt.connect(ac.destination);
+
+      var o1 = ac.createOscillator();
+      o1.type = 'triangle';
+      o1.frequency.value = freq;
+      var o2 = ac.createOscillator();
+      o2.type = 'sine';
+      o2.frequency.value = freq * 2.004;
+      var g2 = ac.createGain();
+      g2.gain.value = 0.22;
+
+      o1.connect(out);
+      o2.connect(g2);
+      g2.connect(out);
+
+      out.gain.setValueAtTime(0.0001, t);
+      out.gain.exponentialRampToValueAtTime(0.30, t + 0.008);
+      out.gain.exponentialRampToValueAtTime(0.0001, t + 1.7);
+
+      o1.start(t); o2.start(t);
+      o1.stop(t + 1.8); o2.stop(t + 1.8);
+    } catch (err) { /* audio is a nicety, never fatal */ }
+  }
+
+  function playSelected() {
+    if (!scaleOK()) return;
+    pluck(freqOf(strings()[state.string] + state.fret));
+  }
+
+  /* ---------- rendering ---------- */
+  function renderStrings() {
+    var arr = strings();
+    if (state.string >= arr.length) state.string = arr.length - 1;
+    if (state.string < 0) state.string = 0;
+    var html = '';
+    for (var i = 0; i < arr.length; i++) {
+      html += '<button type="button" class="strbtn" data-i="' + i + '" aria-pressed="' +
+        (i === state.string ? 'true' : 'false') + '">' + noteName(arr[i]) + '</button>';
+    }
+    el.strBox.innerHTML = html;
+    el.stringVal.textContent = noteName(arr[state.string]);
+    el.logString.textContent = noteName(arr[state.string]);
+  }
+
+  function renderReadout() {
+    if (!scaleOK()) {
+      el.rFret.textContent = '\u2014';
+      el.rNote.textContent = '\u2014';
+      el.rHz.textContent = '\u2014';
+      el.rNut.textContent = '\u2014';
+      el.rBridge.textContent = '\u2014';
+      el.rGap.textContent = '\u2014';
+      return;
+    }
+    var arr = strings();
+    var open = arr[state.string];
+    var n = state.fret;
+    var m = open + n;
+    el.rFret.textContent = n === 0 ? 'open' : String(n);
+    el.rNote.textContent = noteName(m);
+    el.rHz.textContent = fmt(freqOf(m), 2);
+    el.rNut.textContent = fmt(fretDist(n), 1);
+    el.rBridge.textContent = fmt(state.scale - fretDist(n), 1);
+    el.rGap.textContent = n === 0 ? '\u2014' : fmt(fretDist(n) - fretDist(n - 1), 1);
+  }
+
+  function renderTable(reveal) {
+    if (!scaleOK()) {
+      el.tbody.innerHTML = '<tr><td colspan="5" class="emptycell">Enter a scale length between 100 and 2000 mm to see fret positions.</td></tr>';
+      return;
+    }
+    var arr = strings();
+    var open = arr[state.string];
+    var rows = '';
+    for (var n = 0; n <= state.frets; n++) {
+      var m = open + n;
+      var d = fretDist(n);
+      var gap = n > 0 ? fmt(d - fretDist(n - 1), 1) : '\u2014';
+      rows += '<tr data-n="' + n + '"' + (n === state.fret ? ' aria-selected="true"' : '') + '>' +
+        '<td>' + (n === 0 ? 'open' : n) + '</td>' +
+        '<td>' + noteName(m) + '</td>' +
+        '<td>' + fmt(d, 1) + '</td>' +
+        '<td>' + gap + '</td>' +
+        '<td>' + fmt(freqOf(m), 2) + '</td>' +
+        '</tr>';
+    }
+    el.tbody.innerHTML = rows;
+    if (reveal) {
+      var sel = el.tbody.querySelector('tr[aria-selected="true"]');
+      if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function renderMeta() {
+    if (scaleOK()) {
+      el.boardMeta.textContent = Math.round(state.scale) + ' mm \u00b7 ' + state.frets +
+        (state.frets === 1 ? ' fret' : ' frets');
+      el.scaleVal.textContent = Math.round(state.scale) + ' mm';
+    } else {
+      el.boardMeta.textContent = 'no scale length';
+      el.scaleVal.textContent = '\u2014';
+    }
+    el.fretsVal.textContent = String(state.frets);
+  }
+
+  function render(reveal) {
+    renderMeta();
+    renderStrings();
+    renderReadout();
+    renderTable(reveal);
+    draw();
+  }
+
+  /* ---------- controls ---------- */
+  (function initPresets() {
+    var html = '';
+    for (var k in PRESETS) {
+      if (!Object.prototype.hasOwnProperty.call(PRESETS, k)) continue;
+      html += '<option value="' + k + '">' + PRESETS[k].label + '</option>';
+    }
+    el.preset.innerHTML = html;
+    el.preset.value = state.preset;
+  })();
+
+  el.preset.addEventListener('change', function () {
+    var p = PRESETS[el.preset.value];
+    if (!p) return;
+    state.preset = el.preset.value;
+    state.scale = p.scale;
+    state.string = 0;
+    el.scale.value = p.scale;
+    el.scaleRange.value = p.scale;
+    render(false);
+  });
+
+  el.scale.addEventListener('input', function () {
+    var v = parseFloat(el.scale.value);
+    state.scale = isFinite(v) ? v : NaN;
+    if (isFinite(v)) el.scaleRange.value = Math.max(100, Math.min(2000, v));
+    render(false);
+  });
+  el.scale.addEventListener('blur', function () {
+    if (!isFinite(state.scale)) state.scale = PRESETS[state.preset].scale;
+    state.scale = Math.max(100, Math.min(2000, Math.round(state.scale)));
+    el.scale.value = state.scale;
+    el.scaleRange.value = state.scale;
+    render(false);
+  });
+  el.scaleRange.addEventListener('input', function () {
+    state.scale = parseFloat(el.scaleRange.value);
+    el.scale.value = state.scale;
+    render(false);
+  });
+
+  el.frets.addEventListener('input', function () {
+    var v = parseInt(el.frets.value, 10);
+    if (isFinite(v)) {
+      state.frets = Math.max(1, Math.min(36, v));
+      el.fretsRange.value = state.frets;
+      if (state.fret > state.frets) state.fret = state.frets;
+      render(false);
+    }
+  });
+  el.frets.addEventListener('blur', function () {
+    if (!isFinite(parseInt(el.frets.value, 10))) state.frets = 24;
+    el.frets.value = state.frets;
+    el.fretsRange.value = state.frets;
+    render(false);
+  });
+  el.fretsRange.addEventListener('input', function () {
+    state.frets = parseInt(el.fretsRange.value, 10);
+    el.frets.value = state.frets;
+    if (state.fret > state.frets) state.fret = state.frets;
+    render(false);
+  });
+
+  el.a4.addEventListener('input', function () {
+    var v = parseFloat(el.a4.value);
+    state.a4 = isFinite(v) ? Math.max(380, Math.min(500, v)) : 440;
+    render(false);
+  });
+  el.a4.addEventListener('blur', function () {
+    el.a4.value = state.a4;
+  });
+
+  el.strBox.addEventListener('click', function (e) {
+    var btn = e.target.closest ? e.target.closest('.strbtn') : null;
+    if (!btn) return;
+    var i = parseInt(btn.getAttribute('data-i'), 10);
+    if (!isFinite(i)) return;
+    state.string = i;
+    render(false);
+    playSelected();
+  });
+
+  el.audio.addEventListener('change', function () {
+    state.audio = el.audio.checked;
+  });
+
+  el.pluck.addEventListener('click', function () { playSelected(); });
+
+  el.tbody.addEventListener('click', function (e) {
+    var tr = e.target.closest ? e.target.closest('tr[data-n]') : null;
+    if (!tr) return;
+    var n = parseInt(tr.getAttribute('data-n'), 10);
+    if (!isFinite(n)) return;
+    state.fret = n;
+    render(false);
+    playSelected();
+  });
+
+  /* ---------- canvas interaction ---------- */
+  function hitFret(clientX) {
+    var rect = canvas.getBoundingClientRect();
+    var boardW = rect.width - PADL - PADR;
+    if (boardW <= 0 || !scaleOK()) return state.fret;
+    var mm = ((clientX - rect.left) - PADL) / boardW * state.scale;
+    if (mm < 0) return 1;
+    for (var i = 1; i <= state.frets; i++) {
+      if (mm < fretDist(i)) return i;
+    }
+    return state.frets;
+  }
+
+  function hitString(clientY) {
+    var rect = canvas.getBoundingClientRect();
+    var h = rect.height;
+    var top = PADT, bot = h - PADB;
+    var ns = strings().length;
+    var yTop = top + 12, yBot = bot - 12;
+    var y = clientY - rect.top;
+    var best = state.string, bestD = Infinity;
+    for (var i = 0; i < ns; i++) {
+      var yy = ns === 1 ? (top + bot) / 2 : yBot - (yBot - yTop) * (i / (ns - 1));
+      var d = Math.abs(yy - y);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return bestD < 30 ? best : state.string;
+  }
+
+  canvas.addEventListener('pointerdown', function (e) {
+    if (!scaleOK()) return;
+    e.preventDefault();
+    canvas.focus();
+    state.fret = hitFret(e.clientX);
+    state.string = hitString(e.clientY);
+    render(false);
+    playSelected();
+  });
+
+  canvas.addEventListener('keydown', function (e) {
+    var k = e.key;
+    if (k === 'ArrowRight' || k === 'ArrowLeft') {
+      e.preventDefault();
+      var d = k === 'ArrowRight' ? 1 : -1;
+      state.fret = Math.max(0, Math.min(state.frets, state.fret + d));
+      render(true);
+      playSelected();
+    } else if (k === 'ArrowUp' || k === 'ArrowDown') {
+      e.preventDefault();
+      var ns = strings().length;
+      var s = state.string + (k === 'ArrowUp' ? 1 : -1);
+      state.string = ((s % ns) + ns) % ns;
+      render(false);
+      playSelected();
+    } else if (k === ' ' || k === 'Enter') {
+      e.preventDefault();
+      playSelected();
+    }
+  });
+
+  /* ---------- copy ---------- */
+  el.copy.addEventListener('click', function () {
+    if (!scaleOK()) return;
+    var arr = strings();
+    var open = arr[state.string];
+    var lines = ['fret\tnote\tfrom_nut_mm\tgap_mm\thz'];
+    for (var n = 0; n <= state.frets; n++) {
+      var m = open + n;
+      var d = fretDist(n);
+      lines.push([
+        n,
+        noteName(m),
+        fmt(d, 2),
+        n > 0 ? fmt(d - fretDist(n - 1), 2) : '',
+        fmt(freqOf(m), 2)
+      ].join('\t'));
+    }
+    var text = lines.join('\n');
+    var done = function () {
+      var old = el.copy.textContent;
+      el.copy.textContent = 'copied';
+      setTimeout(function () { el.copy.textContent = old; }, 1400);
+    };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else { fallback(); }
+    } catch (err) { fallback(); }
+
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', 'readonly');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); } catch (err2) { /* ignore */ }
+      document.body.removeChild(ta);
+    }
+  });
+
+  /* ---------- boot ---------- */
+  render(false);
+
+  if (window.ResizeObserver) {
+    var ro = new ResizeObserver(function () {
+      var w = canvas.clientWidth;
+      if (w !== lastW) { lastW = w; draw(); }
+    });
+    ro.observe(canvas.parentElement);
+  }
+  window.addEventListener('resize', function () { draw(); });
+  if (window.requestAnimationFrame) requestAnimationFrame(function () { draw(); });
+})();
+</script>
+</body>
+</html>

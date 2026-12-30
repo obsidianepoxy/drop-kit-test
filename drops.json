@@ -11,5 +11,18 @@
       "Fraunces",
       "JetBrains Mono"
     ]
+  },
+  {
+    "slug": "fretwork",
+    "title": "Fretwork — fret spacing & note calculator",
+    "blurb": "Type a scale length and it lays out every fret wire to scale, names each note and gives its frequency — click to hear it.",
+    "category": "music",
+    "theme": "scientific-instrument",
+    "date": "2026-12-30",
+    "file": "drops/fretwork/index.html",
+    "fonts": [
+      "Instrument Serif",
+      "IBM Plex Mono"
+    ]
   }
 ]
