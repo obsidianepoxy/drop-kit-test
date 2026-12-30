@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>OVERLAP! — the meeting-hour finder</title>
+<meta name="description" content="Pick a few cities and see which hours of the day are workable for everyone, on one grid." />
+<meta name="theme-color" content="#fff8e6" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23ffd93b'/%3E%3Crect x='4' y='4' width='24' height='24' fill='none' stroke='%23111' stroke-width='3'/%3E%3Crect x='12' y='12' width='8' height='8' fill='%23ff3b3b'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --ink: #111111;
+    --paper: #fff8e6;
+    --yellow: #ffd93b;
+    --red: #ff3b3b;
+    --blue: #2f6bff;
+    --comic: Impact, "Arial Black", "Haettenschweiler", "Franklin Gothic Bold", system-ui, sans-serif;
+    --body: "Comic Sans MS", "Chalkboard SE", "Segoe Print", "Trebuchet MS", system-ui, sans-serif;
+    --pad: clamp(14px, 3.5vw, 40px);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: var(--body); line-height: 1.35;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12'%3E%3Ccircle cx='2' cy='2' r='1.1' fill='%23f0e2b8'/%3E%3C/svg%3E");
+  }
+  ::selection { background: var(--yellow); }
+
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 var(--pad) 60px; }
+
+  /* ---------- header panel ---------- */
+  .cover {
+    margin: 22px 0 18px; padding: 18px 22px 20px;
+    background: var(--yellow); border: 4px solid var(--ink); box-shadow: 8px 8px 0 var(--ink);
+    position: relative;
+  }
+  .cover .issue {
+    display: inline-block; margin: 0 0 6px; padding: 3px 10px;
+    background: var(--ink); color: var(--yellow);
+    font-family: var(--comic); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase;
+  }
+  .cover h1 {
+    margin: 0; font-family: var(--comic); text-transform: uppercase;
+    font-size: clamp(2.3rem, 7vw, 4.6rem); line-height: 0.92; letter-spacing: -0.01em;
+    -webkit-text-stroke: 0;
+    text-shadow: 4px 4px 0 var(--red);
+  }
+  .cover p { margin: 12px 0 0; max-width: 62ch; font-size: 15px; font-weight: 700; }
+  .burst {
+    position: absolute; top: -18px; right: -14px; width: 92px; height: 92px;
+    display: grid; place-items: center; text-align: center;
+    background: var(--red); color: #fff; border: 3px solid var(--ink);
+    font-family: var(--comic); font-size: 15px; line-height: 1; text-transform: uppercase;
+    transform: rotate(9deg); box-shadow: 4px 4px 0 var(--ink);
+  }
+  @media (max-width: 620px) { .burst { width: 70px; height: 70px; font-size: 12px; top: -14px; right: -8px; } }
+
+  /* ---------- controls ---------- */
+  .cities { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+  .city { display: flex; align-items: flex-end; gap: 8px; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label {
+    font-family: var(--comic); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  select, input[type="number"] {
+    height: 44px; padding: 0 12px; font-family: var(--comic); font-size: 14px; letter-spacing: 0.02em;
+    background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 0;
+    box-shadow: 4px 4px 0 var(--ink); min-width: 200px;
+  }
+  input[type="number"] { min-width: 88px; width: 88px; }
+  select:focus-visible, input:focus-visible, button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  button {
+    height: 44px; padding: 0 16px; cursor: pointer;
+    font-family: var(--comic); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase;
+    background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 0;
+    box-shadow: 4px 4px 0 var(--ink); transition: transform 0.08s, box-shadow 0.08s;
+  }
+  button:hover { background: var(--yellow); }
+  button:active { transform: translate(4px, 4px); box-shadow: 0 0 0 var(--ink); }
+  button.solid { background: var(--red); color: #fff; }
+  button.solid:hover { background: var(--blue); }
+  button.ghost { border-style: dashed; }
+  button[disabled] { opacity: 0.45; cursor: not-allowed; }
+  .city .remove { width: 44px; padding: 0; font-size: 20px; line-height: 1; }
+
+  .panel { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; margin-bottom: 18px; }
+
+  /* ---------- speech bubble verdict ---------- */
+  .bubble {
+    position: relative; display: inline-block; max-width: 100%;
+    margin: 0 0 26px; padding: 14px 18px;
+    background: #fff; border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--ink);
+    font-family: var(--comic); font-size: clamp(15px, 2.2vw, 20px); text-transform: uppercase; letter-spacing: 0.02em;
+  }
+  .bubble::after {
+    content: ""; position: absolute; left: 26px; bottom: -16px; width: 0; height: 0;
+    border: 8px solid transparent; border-top-color: var(--ink); border-bottom: 0;
+  }
+  .bubble.bad { background: var(--red); color: #fff; }
+  .bubble b { color: var(--blue); }
+  .bubble.bad b { color: var(--yellow); }
+
+  /* ---------- the panel grid ---------- */
+  .scroller { overflow-x: auto; padding: 0 8px 12px 0; }
+  table { border-collapse: separate; border-spacing: 0; min-width: 900px; background: #fff; border: 4px solid var(--ink); box-shadow: 8px 8px 0 var(--ink); }
+  th, td { padding: 0; text-align: center; }
+  thead th {
+    height: 34px; font-family: var(--comic); font-size: 12px; letter-spacing: 0.06em;
+    color: var(--ink); border-bottom: 3px solid var(--ink); border-left: 2px solid var(--ink); background: #fff;
+  }
+  thead th:first-child { border-left: 0; }
+  thead th.good { background: var(--yellow); }
+  tbody th {
+    position: sticky; left: 0; z-index: 2; background: #fff; text-align: left;
+    padding: 0 12px; height: 46px; min-width: 170px; max-width: 170px;
+    border-top: 2px solid var(--ink); border-right: 3px solid var(--ink);
+    font-family: var(--comic); font-size: 14px; text-transform: uppercase; letter-spacing: 0.02em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  tbody th small { display: block; font-family: var(--body); font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #6b6353; }
+  tbody td {
+    height: 46px; width: 36px; font-family: var(--comic); font-size: 13px;
+    color: #b9b1a0; border-top: 2px solid var(--ink); border-left: 2px solid var(--ink);
+  }
+  tbody td.on { color: var(--ink); }
+  tbody td.good { background: var(--yellow); }
+  tbody td.good.on { background: var(--red); color: #fff; }
+
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 16px; margin-top: 18px;
+    font-family: var(--comic); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .swatch { width: 16px; height: 16px; border: 2px solid var(--ink); display: inline-block; }
+  .swatch.a { background: #fff; }
+  .swatch.b { background: var(--yellow); }
+  .swatch.c { background: var(--red); }
+
+  .note { margin: 16px 0 0; max-width: 70ch; font-size: 13px; color: #5a5344; }
+
+  footer {
+    margin-top: 34px; padding-top: 14px; border-top: 3px solid var(--ink);
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+    font-family: var(--comic); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+  }
+  @media (max-width: 620px) {
+    select { min-width: 0; width: 100%; }
+    .city { flex: 1 1 100%; }
+    .city .field { flex: 1; }
+    .cover { padding: 14px 16px 16px; }
+  }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>:root{--serif:'Fraunces',Georgia,serif;--disp:'Fraunces',Georgia,serif;--sans:'Fraunces',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace}html,body{font-family:'Fraunces',system-ui,sans-serif!important}</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="cover">
+    <span class="burst">New!<br>issue</span>
+    <p class="issue">Daily Drop &middot; No. 01 &middot; Time</p>
+    <h1>Overlap!</h1>
+    <p>Pick your cities, set the working window, and the panel grid lights up every hour that works for everybody at once. No overlap? It tells you the closest one.</p>
+  </header>
+
+  <div class="cities" id="cities"></div>
+
+  <div class="panel">
+    <button type="button" class="ghost" id="add">+ add a city</button>
+    <div class="field">
+      <label for="start">window starts</label>
+      <input id="start" type="number" min="0" max="23" step="1" value="9" inputmode="numeric" />
+    </div>
+    <div class="field">
+      <label for="end">window ends</label>
+      <input id="end" type="number" min="1" max="24" step="1" value="18" inputmode="numeric" />
+    </div>
+    <button type="button" class="solid" id="copy">copy the good hours</button>
+  </div>
+
+  <div id="result"></div>
+
+  <div class="scroller">
+    <table id="grid" aria-label="Hour overlap grid"></table>
+  </div>
+
+  <div class="legend">
+    <span><i class="swatch a"></i> inside the window</span>
+    <span><i class="swatch b"></i> good for everyone</span>
+    <span><i class="swatch c"></i> good &amp; inside the window</span>
+    <span>columns = hours in city 1</span>
+  </div>
+
+  <p class="note">Times come from your browser's timezone database, so daylight saving for today is already handled. Swap city 1 to re-centre the day on somebody else's clock.</p>
+
+  <footer>
+    <span>obsidianepoxy &middot; daily drop</span>
+    <span id="today">—</span>
+  </footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var MAX_CITIES = 5;
+
+  var DEFAULTS = [
+    { tz: "Asia/Kolkata", label: "Kolkata" },
+    { tz: "Europe/London", label: "London" },
+    { tz: "Asia/Dubai", label: "Dubai" }
+  ];
+
+  var FALLBACK_ZONES = [
+    "UTC", "Asia/Kolkata", "Asia/Dubai", "Asia/Karachi", "Asia/Dhaka", "Asia/Singapore",
+    "Asia/Tokyo", "Asia/Shanghai", "Asia/Seoul", "Asia/Jakarta", "Asia/Manila", "Asia/Bangkok",
+    "Asia/Hong_Kong", "Asia/Riyadh", "Asia/Tehran", "Asia/Jerusalem", "Asia/Kathmandu",
+    "Europe/London", "Europe/Paris", "Europe/Berlin", "Europe/Madrid", "Europe/Rome",
+    "Europe/Amsterdam", "Europe/Stockholm", "Europe/Warsaw", "Europe/Moscow", "Europe/Lisbon",
+    "Europe/Istanbul", "Africa/Cairo", "Africa/Lagos", "Africa/Nairobi", "Africa/Johannesburg",
+    "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles",
+    "America/Toronto", "America/Mexico_City", "America/Sao_Paulo", "America/Bogota",
+    "America/Argentina/Buenos_Aires", "America/Vancouver", "America/Phoenix",
+    "Australia/Sydney", "Australia/Melbourne", "Australia/Perth", "Australia/Brisbane",
+    "Pacific/Auckland", "Pacific/Honolulu"
+  ];
+
+  var zones = (typeof Intl.supportedValuesOf === "function")
+    ? Intl.supportedValuesOf("timeZone").slice()
+    : FALLBACK_ZONES.slice();
+
+  if (zones.indexOf("UTC") === -1) zones.unshift("UTC");
+
+  var cities = DEFAULTS.map(function (c) { return { tz: c.tz, label: c.label }; });
+
+  var citiesEl = document.getElementById("cities");
+  var gridEl = document.getElementById("grid");
+  var resultEl = document.getElementById("result");
+  var startEl = document.getElementById("start");
+  var endEl = document.getElementById("end");
+  var addEl = document.getElementById("add");
+  var copyEl = document.getElementById("copy");
+  var todayEl = document.getElementById("today");
+
+  function zoneName(tz) {
+    var last = tz.split("/").pop();
+    return last.replace(/_/g, " ");
+  }
+
+  function two(n) { return (n < 10 ? "0" : "") + n; }
+
+  function offsetMinutes(tz, date) {
+    try {
+      var parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: tz, hour12: false,
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit"
+      }).formatToParts(date);
+      var o = {};
+      for (var i = 0; i < parts.length; i++) o[parts[i].type] = parts[i].value;
+      var asUTC = Date.UTC(+o.year, +o.month - 1, +o.day, (+o.hour) % 24, +o.minute, +o.second);
+      return (asUTC - date.getTime()) / 60000;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function localHour(tz, instant) {
+    try {
+      var parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour12: false, hour: "2-digit" })
+        .formatToParts(instant);
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i].type === "hour") return (+parts[i].value) % 24;
+      }
+    } catch (e) {}
+    return instant.getUTCHours();
+  }
+
+  function localDay(tz, instant) {
+    try {
+      var parts = new Intl.DateTimeFormat("en-US", { timeZone: tz, month: "short", day: "numeric" })
+        .formatToParts(instant);
+      var o = {};
+      for (var i = 0; i < parts.length; i++) o[parts[i].type] = parts[i].value;
+      return o.month + " " + o.day;
+    } catch (e) { return ""; }
+  }
+
+  function clampWindow() {
+    var s = parseInt(startEl.value, 10);
+    var e = parseInt(endEl.value, 10);
+    if (isNaN(s)) s = 9;
+    if (isNaN(e)) e = 18;
+    s = Math.max(0, Math.min(23, s));
+    e = Math.max(1, Math.min(24, e));
+    if (e <= s) e = Math.min(24, s + 1);
+    startEl.value = s;
+    endEl.value = e;
+    return { start: s, end: e };
+  }
+
+  function renderCities() {
+    citiesEl.innerHTML = "";
+    cities.forEach(function (city, idx) {
+      var wrap = document.createElement("div");
+      wrap.className = "city";
+
+      var field = document.createElement("div");
+      field.className = "field";
+
+      var label = document.createElement("label");
+      label.textContent = idx === 0 ? "city 1 (sets the columns)" : "city " + (idx + 1);
+      label.setAttribute("for", "city-" + idx);
+
+      var sel = document.createElement("select");
+      sel.id = "city-" + idx;
+      sel.setAttribute("aria-label", "City " + (idx + 1) + " timezone");
+
+      var list = zones.slice();
+      if (list.indexOf(city.tz) === -1) list.unshift(city.tz);
+
+      list.forEach(function (z) {
+        var opt = document.createElement("option");
+        opt.value = z;
+        opt.textContent = zoneName(z) + " — " + z;
+        if (z === city.tz) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      sel.addEventListener("change", function () {
+        cities[idx].tz = sel.value;
+        cities[idx].label = zoneName(sel.value);
+        render();
+      });
+
+      field.appendChild(label);
+      field.appendChild(sel);
+      wrap.appendChild(field);
+
+      if (cities.length > 2) {
+        var rm = document.createElement("button");
+        rm.type = "button";
+        rm.className = "remove";
+        rm.setAttribute("aria-label", "Remove " + zoneName(city.tz));
+        rm.textContent = "×";
+        rm.addEventListener("click", function () {
+          cities.splice(idx, 1);
+          renderCities();
+          render();
+        });
+        wrap.appendChild(rm);
+      }
+
+      citiesEl.appendChild(wrap);
+    });
+
+    addEl.disabled = cities.length >= MAX_CITIES;
+    addEl.textContent = cities.length >= MAX_CITIES ? "that is plenty of cities" : "+ add a city";
+  }
+
+  function render() {
+    var win = clampWindow();
+    var now = new Date();
+    var y = now.getFullYear(), m = now.getMonth(), d = now.getDate();
+    todayEl.textContent = now.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+
+    var columns = [];
+    for (var h = 0; h < 24; h++) {
+      var approx = Date.UTC(y, m, d, h);
+      var off = offsetMinutes(cities[0].tz, new Date(approx));
+      var instant = approx - off * 60000;
+      off = offsetMinutes(cities[0].tz, new Date(instant));
+      instant = approx - off * 60000;
+      columns.push(new Date(instant));
+    }
+
+    var hours = columns.map(function (instant) {
+      return cities.map(function (c) { return localHour(c.tz, instant); });
+    });
+
+    var goodCols = [];
+    for (var col = 0; col < 24; col++) {
+      var ok = true;
+      for (var r = 0; r < cities.length; r++) {
+        var lh = hours[col][r];
+        if (lh < win.start || lh >= win.end) { ok = false; break; }
+      }
+      if (ok) goodCols.push(col);
+    }
+
+    var html = "<thead><tr><th></th>";
+    for (var c = 0; c < 24; c++) {
+      var isGood = goodCols.indexOf(c) !== -1;
+      html += '<th scope="col"' + (isGood ? ' class="good"' : "") + ">" + two(c) + "</th>";
+    }
+    html += "</tr></thead><tbody>";
+
+    for (var ri = 0; ri < cities.length; ri++) {
+      var city = cities[ri];
+      var localDayLabel = localDay(city.tz, columns[12]);
+      html += '<th scope="row" title="' + city.tz + '">' + zoneName(city.tz) +
+              "<small>" + localDayLabel + "</small></th>";
+      for (var ci = 0; ci < 24; ci++) {
+        var lhr = hours[ci][ri];
+        var on = lhr >= win.start && lhr < win.end;
+        var good = goodCols.indexOf(ci) !== -1;
+        html += '<td class="' + (on ? "on " : "") + (good ? "good" : "") + '" title="' +
+                two(lhr) + ":00 " + zoneName(city.tz) + '">' + two(lhr) + "</td>";
+      }
+      html += "</tr>";
+    }
+    html += "</tbody>";
+    gridEl.innerHTML = html;
+
+    var first = zoneName(cities[0].tz);
+    var text;
+    if (goodCols.length === 0) {
+      var anyBest = null, bestScore = -1;
+      for (var cc = 0; cc < 24; cc++) {
+        var score = 0;
+        for (var rr = 0; rr < cities.length; rr++) {
+          var l = hours[cc][rr];
+          var dist = Math.min(Math.abs(l - win.start), Math.abs(l - win.end));
+          score += (l >= win.start && l < win.end) ? 10 : Math.max(0, 3 - dist);
+        }
+        if (score > bestScore) { bestScore = score; anyBest = cc; }
+      }
+      text = '<div class="bubble bad">No hour works for everyone between ' + two(win.start) +
+        " and " + two(win.end) + ". Closest: <b>" + two(anyBest) + ":00</b> " + first + " — widen the window a little.</div>";
+    } else {
+      var ranges = [];
+      var runStart = goodCols[0], prev = goodCols[0];
+      for (var i = 1; i < goodCols.length; i++) {
+        if (goodCols[i] === prev + 1) { prev = goodCols[i]; }
+        else { ranges.push([runStart, prev]); runStart = prev = goodCols[i]; }
+      }
+      ranges.push([runStart, prev]);
+      var pretty = ranges.map(function (r) {
+        return two(r[0]) + ":00–" + two((r[1] + 1) % 24) + ":00";
+      }).join(", ");
+      text = '<div class="bubble"><b>' + goodCols.length + " good " + (goodCols.length === 1 ? "hour" : "hours") +
+        "</b> in " + first + ": " + pretty + "</div>";
+    }
+    resultEl.innerHTML = text;
+    copyEl.dataset.hours = goodCols.map(function (c) { return two(c) + ":00"; }).join(", ");
+  }
+
+  addEl.addEventListener("click", function () {
+    if (cities.length >= MAX_CITIES) return;
+    var candidate = "Europe/Berlin";
+    for (var i = 0; i < zones.length; i++) {
+      if (!cities.some(function (c) { return c.tz === zones[i]; })) { candidate = zones[i]; break; }
+    }
+    cities.push({ tz: candidate, label: zoneName(candidate) });
+    renderCities();
+    render();
+  });
+
+  startEl.addEventListener("change", render);
+  endEl.addEventListener("change", render);
+  startEl.addEventListener("input", render);
+  endEl.addEventListener("input", render);
+
+  copyEl.addEventListener("click", function () {
+    var hours = copyEl.dataset.hours || "";
+    var msg = hours ? "Good hours (" + zoneName(cities[0].tz) + "): " + hours : "No overlapping hours";
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(msg).then(function () {
+        copyEl.textContent = "copied!";
+        setTimeout(function () { copyEl.textContent = "copy the good hours"; }, 1400);
+      }, function () { copyEl.textContent = "copy failed"; });
+    } else {
+      copyEl.textContent = "copy unavailable";
+    }
+  });
+
+  renderCities();
+  render();
+})();
+</script>
+</body>
+</html>

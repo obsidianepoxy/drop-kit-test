@@ -1,0 +1,15 @@
+[
+  {
+    "slug": "overlap-finder",
+    "title": "Overlap — meeting-hour finder",
+    "blurb": "Pick a few cities and see which hours of the day are workable for everyone, on one grid.",
+    "category": "time",
+    "date": "2026-12-30",
+    "file": "drops/overlap-finder/index.html",
+    "theme": "comic-book",
+    "fonts": [
+      "Fraunces",
+      "JetBrains Mono"
+    ]
+  }
+]

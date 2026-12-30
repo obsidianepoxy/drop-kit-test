@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Drop</title>
+<meta name="description" content="One hand-built tool at a time.">
+<link rel="icon" type="image/png" href="https://github.com/obsidianepoxy.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  *,*::before,*::after{ box-sizing:border-box; }
+  body{ margin:0; background:#0e1013; color:#e9edf2;
+        font-family:"Instrument Serif",Georgia,serif; font-size:19px; line-height:1.4; }
+  .wrap{ max-width:820px; margin:0 auto; padding:clamp(24px,6vw,64px) clamp(16px,4vw,32px) 80px; }
+  header h1{ font-size:clamp(38px,9vw,72px); font-weight:400; margin:0 0 6px; letter-spacing:-.01em; }
+  header p{ margin:0 0 26px; color:#8b96a8; }
+  input[type=search]{ width:100%; padding:12px 14px; font:inherit; font-size:16px; color:inherit;
+        background:#161a21; border:1px solid #262c36; border-radius:10px; outline:none; }
+  input[type=search]:focus{ border-color:#7fe3ff; }
+  ol{ list-style:none; margin:26px 0 0; padding:0; display:grid; gap:10px; }
+  li a{ display:block; padding:16px 18px; border:1px solid #1e242d; border-radius:12px;
+        text-decoration:none; color:inherit; background:#111419; transition:border-color .15s, transform .15s; }
+  li a:hover{ border-color:#7fe3ff; transform:translateY(-1px); }
+  .title{ font-size:22px; }
+  .blurb{ font-size:15px; color:#8b96a8; margin-top:4px; }
+  .meta{ font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11px; color:#5f6b7c;
+         margin-top:8px; letter-spacing:.08em; text-transform:uppercase; }
+  .empty{ color:#8b96a8; margin-top:26px; }
+  footer{ margin-top:40px; font-family:"JetBrains Mono",ui-monospace,monospace; font-size:11px; color:#5f6b7c; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Daily Drop</h1>
+    <p>One hand-built tool at a time.</p>
+    <input type="search" id="q" placeholder="search the drops" aria-label="Search the drops">
+  </header>
+  <ol id="list"></ol>
+  <p class="empty" id="empty" hidden>No drops yet — the next one lands on the next run.</p>
+  <footer>built with <a href="https://github.com/obsidianepoxy/daily-drop" style="color:#7fe3ff">daily-drop</a></footer>
+</div>
+<script>
+  const list = document.getElementById('list');
+  const empty = document.getElementById('empty');
+  const q = document.getElementById('q');
+  let all = [];
+
+  function draw() {
+    const term = q.value.trim().toLowerCase();
+    const rows = all.filter((d) =>
+      !term || (d.title + ' ' + d.blurb + ' ' + d.category + ' ' + (d.theme || '')).toLowerCase().includes(term));
+    list.innerHTML = rows.map((d) =>
+      '<li><a href="' + d.file + '"><div class="title">' + esc(d.title) + '</div>' +
+      '<div class="blurb">' + esc(d.blurb || '') + '</div>' +
+      '<div class="meta">' + esc(d.category || '') + (d.date ? ' · ' + esc(d.date) : '') + '</div></a></li>').join('');
+    empty.hidden = all.length > 0;
+  }
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  fetch('drops.json').then((r) => r.json()).then((data) => {
+    all = Array.isArray(data) ? data.slice().reverse() : [];
+    draw();
+  }).catch(() => { all = []; draw(); });
+
+  q.addEventListener('input', draw);
+</script>
+</body>
+</html>
