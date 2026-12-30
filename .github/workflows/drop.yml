@@ -1,0 +1,10 @@
+name: daily drop
+
+on:
+  workflow_dispatch:
+
+jobs:
+  drop:
+    uses: obsidianepoxy/daily-drop/.github/workflows/drop.yml@main
+    permissions:
+      contents: write
