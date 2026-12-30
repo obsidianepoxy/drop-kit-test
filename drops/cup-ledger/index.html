@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Cup Ledger — cups to grams for the Indian kitchen</title>
+<meta name="description" content="Choose a staple — atta, dal, ghee, sugar — move the cup measure and read the weight in grams, plus tablespoons and millilitres." />
+<meta name="theme-color" content="#f4efe4" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f4efe4'/%3E%3Cpath d='M9 6v18a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3V6' fill='none' stroke='%231b1a17' stroke-width='2.2'/%3E%3Cpath d='M9 15h14v9a3 3 0 0 1-3 3h-8a3 3 0 0 1-3-3z' fill='%23b3261e'/%3E%3Cpath d='M7 6h18' stroke='%231b1a17' stroke-width='2.4'/%3E%3C/svg%3E" />
+<style>
+  :root{
+    --paper:#f4efe4;
+    --paper-2:#e9e2d1;
+    --ink:#1b1a17;
+    --ink-2:#4d473c;
+    --red:#b3261e;
+    --serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", "Times New Roman", serif;
+    --sans: "Helvetica Neue", Helvetica, Arial, "DejaVu Sans", sans-serif;
+    --pad: clamp(16px, 4vw, 48px);
+  }
+  *{ box-sizing:border-box; }
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:var(--serif); line-height:1.45;
+    background-image:repeating-linear-gradient(0deg, rgba(27,26,23,.022) 0 1px, transparent 1px 3px);
+  }
+  ::selection{ background:var(--red); color:var(--paper); }
+  button{ font:inherit; color:inherit; }
+
+  /* ---------- masthead ---------- */
+  .masthead{
+    max-width:1120px; margin:0 auto; padding:0 var(--pad);
+    border-top:8px solid var(--ink);
+  }
+  .kicker{
+    margin:12px 0 14px; text-align:center;
+    font-family:var(--sans); font-size:11px; font-weight:700;
+    letter-spacing:.22em; text-transform:uppercase; color:var(--red);
+  }
+  .kicker .sep{ color:var(--ink-2); margin:0 .5em; }
+  h1{
+    margin:0; text-align:center; font-weight:700;
+    font-size:clamp(44px, 10.5vw, 116px); line-height:.86; letter-spacing:-.028em;
+  }
+  .deck{
+    margin:18px auto 0; max-width:46ch; text-align:center;
+    font-style:italic; font-size:clamp(15px,1.6vw,19px); color:var(--ink-2);
+  }
+  .double-rule{
+    margin:24px auto 0; max-width:1120px;
+    border-top:1px solid var(--ink); border-bottom:1px solid var(--ink);
+    height:6px;
+  }
+
+  /* ---------- bench ---------- */
+  .bench{
+    display:grid; grid-template-columns:1fr 1fr;
+    gap:clamp(20px,4vw,56px);
+    max-width:1120px; margin:0 auto;
+    padding:clamp(22px,3vw,40px) var(--pad) clamp(24px,3vw,44px);
+  }
+  .rubric{
+    margin:0 0 18px; padding-bottom:6px;
+    font-family:var(--sans); font-size:11px; font-weight:700;
+    letter-spacing:.2em; text-transform:uppercase; color:var(--ink-2);
+    border-bottom:1px solid rgba(27,26,23,.4);
+  }
+  .measure-col{ text-align:center; }
+  .measure-col .rubric{ text-align:center; }
+
+  .jug{ width:min(210px, 54vw); height:auto; display:block; margin:0 auto; }
+  .jug-line{ fill:none; stroke:var(--ink); stroke-width:3.2; stroke-linecap:round; stroke-linejoin:round; }
+  .jug-ticks line{ stroke:var(--ink); stroke-width:1.6; }
+  .jug-ticks text{ font-family:var(--sans); font-size:11px; font-weight:700; fill:var(--ink-2); }
+  .jug-note{
+    margin:4px 0 0; min-height:1.3em;
+    font-style:italic; font-size:13px; color:var(--ink-2);
+  }
+
+  .result{
+    margin:6px 0 0; font-weight:700; letter-spacing:-.03em; line-height:1;
+    font-size:clamp(58px, 12vw, 104px); font-variant-numeric:tabular-nums;
+  }
+  .result .unit{ font-size:.36em; font-weight:400; font-style:italic; letter-spacing:0; margin-left:.1em; }
+  .result-sub{
+    margin:6px auto 0; min-height:1.5em; max-width:34ch;
+    font-style:italic; font-size:16px; color:var(--ink-2);
+  }
+
+  .slider-row{ margin:18px auto 0; max-width:380px; }
+  input[type=range]{
+    -webkit-appearance:none; appearance:none; width:100%; height:26px;
+    background:transparent; cursor:pointer; margin:0;
+  }
+  input[type=range]::-webkit-slider-runnable-track{ height:2px; background:var(--ink); }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:16px; height:24px; background:var(--red);
+    border:0; border-radius:0; margin-top:-11px;
+  }
+  input[type=range]::-moz-range-track{ height:2px; background:var(--ink); }
+  input[type=range]::-moz-range-thumb{ width:16px; height:24px; background:var(--red); border:0; border-radius:0; }
+  input[type=range]:focus{ outline:2px solid var(--red); outline-offset:4px; }
+
+  .controls{
+    display:flex; justify-content:center; gap:clamp(16px,4vw,34px);
+    margin:12px auto 0; flex-wrap:wrap;
+  }
+  .field{ display:flex; flex-direction:column; gap:2px; text-align:left; }
+  .field label{
+    font-family:var(--sans); font-size:10px; font-weight:700;
+    letter-spacing:.18em; text-transform:uppercase; color:var(--ink-2);
+  }
+  .field input{
+    width:126px; padding:2px 2px 4px; border:0; border-bottom:2px solid var(--ink);
+    background:transparent; border-radius:0;
+    font-family:var(--serif); font-size:27px; line-height:1.2; color:var(--ink);
+    font-variant-numeric:tabular-nums;
+    -moz-appearance:textfield; appearance:textfield;
+  }
+  .field input::-webkit-outer-spin-button,
+  .field input::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
+  .field input:focus{ outline:2px solid var(--red); outline-offset:2px; }
+  .field input::placeholder{ color:rgba(27,26,23,.3); }
+
+  .quick{ display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin:16px 0 0; }
+  .quick button{
+    font-family:var(--sans); font-size:12px; letter-spacing:.06em;
+    padding:5px 10px; background:transparent; border:1px solid var(--ink);
+    border-radius:0; cursor:pointer;
+  }
+  .quick button:hover{ background:var(--ink); color:var(--paper); }
+  .quick button:focus-visible{ outline:2px solid var(--red); outline-offset:2px; }
+
+  .equivs{
+    display:grid; grid-template-columns:repeat(3,1fr);
+    margin:24px auto 0; max-width:400px;
+    border-top:1px solid rgba(27,26,23,.4); border-bottom:1px solid rgba(27,26,23,.4);
+  }
+  .equivs > div{ padding:9px 4px; }
+  .equivs > div + div{ border-left:1px solid rgba(27,26,23,.4); }
+  .eq-n{ display:block; font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .eq-l{
+    display:block; margin-top:2px;
+    font-family:var(--sans); font-size:9.5px; letter-spacing:.14em;
+    text-transform:uppercase; color:var(--ink-2);
+  }
+
+  /* ---------- picker ---------- */
+  .pick-col{ border-left:1px solid rgba(27,26,23,.35); padding-left:clamp(18px,3vw,40px); }
+  .staples{ display:grid; grid-template-columns:1fr 1fr; gap:0 24px; }
+  .staple{
+    display:flex; justify-content:space-between; align-items:baseline; gap:10px;
+    width:100%; padding:7px 2px; text-align:left; cursor:pointer;
+    background:transparent; border:0; border-bottom:1px dotted rgba(27,26,23,.5);
+    border-radius:0; font-size:16.5px; line-height:1.25;
+  }
+  .staple .g{ font-family:var(--sans); font-size:10.5px; color:var(--ink-2); white-space:nowrap; }
+  .staple:hover{ color:var(--red); }
+  .staple:hover .g{ color:var(--red); }
+  .staple:focus-visible{ outline:2px solid var(--red); outline-offset:-2px; }
+  .staple[aria-pressed="true"]{
+    color:var(--red); font-weight:700;
+    border-bottom:2px solid var(--red);
+  }
+  .staple[aria-pressed="true"] .g{ color:var(--red); }
+  .staple[aria-pressed="true"] .n::before{
+    content:"◆"; font-size:.5em; vertical-align:.28em; margin-right:.55em;
+  }
+
+  /* ---------- appendix ---------- */
+  .appendix{
+    max-width:1120px; margin:0 auto; padding:0 var(--pad) clamp(24px,3vw,40px);
+  }
+  .appendix h2{
+    margin:0 0 16px; padding-bottom:6px;
+    font-family:var(--sans); font-size:11px; font-weight:700;
+    letter-spacing:.2em; text-transform:uppercase; color:var(--ink-2);
+    border-bottom:1px solid rgba(27,26,23,.4);
+  }
+  .table{ display:grid; grid-template-columns:repeat(auto-fit, minmax(215px, 1fr)); gap:0 32px; }
+  .trow{
+    display:flex; align-items:baseline; gap:8px; width:100%;
+    padding:6px 0; background:transparent; border:0; border-bottom:1px dotted rgba(27,26,23,.5);
+    border-radius:0; text-align:left; cursor:pointer; font-size:15px;
+  }
+  .trow .dots{ flex:1 1 auto; border-bottom:1px dotted rgba(27,26,23,.45); transform:translateY(-4px); min-width:12px; }
+  .trow .g{ font-family:var(--sans); font-size:11px; color:var(--ink-2); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .trow:hover{ color:var(--red); }
+  .trow:hover .g{ color:var(--red); }
+  .trow:focus-visible{ outline:2px solid var(--red); outline-offset:-2px; }
+  .trow[aria-pressed="true"]{ color:var(--red); font-weight:700; }
+  .trow[aria-pressed="true"] .g{ color:var(--red); }
+
+  /* ---------- footer ---------- */
+  .foot{
+    max-width:1120px; margin:0 auto; padding:0 var(--pad) 56px;
+  }
+  .foot .rule{ border-top:1px solid var(--ink); margin-bottom:12px; }
+  .foot p{
+    margin:0 0 8px; max-width:78ch;
+    font-size:13px; font-style:italic; color:var(--ink-2);
+  }
+  .foot p b{ font-style:normal; font-family:var(--sans); font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:var(--ink); }
+
+  @media (max-width:820px){
+    .bench{ grid-template-columns:1fr; gap:30px; }
+    .pick-col{ border-left:0; border-top:1px solid rgba(27,26,23,.35); padding-left:0; padding-top:22px; }
+  }
+  @media (max-width:430px){
+    .staples{ gap:0 16px; }
+    .staple{ font-size:15.5px; }
+    .field input{ width:104px; font-size:24px; }
+    .equivs{ margin-top:18px; }
+  }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque&family=Space+Mono&display=swap" rel="stylesheet">
+<style>:root{--serif:'Bricolage Grotesque',Georgia,serif;--disp:'Bricolage Grotesque',Georgia,serif;--sans:'Bricolage Grotesque',system-ui,sans-serif;--mono:'Space Mono',ui-monospace,monospace}html,body{font-family:'Bricolage Grotesque',system-ui,sans-serif!important}</style>
+</head>
+<body>
+
+<header class="masthead">
+  <p class="kicker">The Kitchen Ledger<span class="sep">·</span>Measures &amp; Weights<span class="sep">·</span><span id="today">29 December 2026</span></p>
+  <h1>Cups to Grams</h1>
+  <p class="deck">Choose a staple, move the cup measure, and read the weight. No scale, no guessing, no twelve open tabs.</p>
+  <div class="double-rule" aria-hidden="true"></div>
+</header>
+
+<main>
+  <section class="bench">
+    <div class="measure-col">
+      <p class="rubric">The measure</p>
+
+      <svg class="jug" viewBox="0 0 240 320" aria-hidden="true" focusable="false">
+        <defs>
+          <clipPath id="jugClip">
+            <path d="M58 44 L58 258 Q58 282 82 282 L138 282 Q162 282 162 258 L162 44 Z" />
+          </clipPath>
+          <pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width="9" height="9" fill="#b3261e" />
+            <line x1="0" y1="0" x2="0" y2="9" stroke="#f4efe4" stroke-width="2" opacity=".5" />
+          </pattern>
+        </defs>
+        <rect id="jugFill" x="58" y="222.5" width="104" height="59.5" fill="url(#hatch)" clip-path="url(#jugClip)" />
+        <path class="jug-line" d="M58 44 L58 258 Q58 282 82 282 L138 282 Q162 282 162 258 L162 44" />
+        <path class="jug-line" d="M50 44 H170" />
+        <path class="jug-line" d="M58 44 L36 51 L58 62" />
+        <g class="jug-ticks">
+          <line x1="162" y1="222.5" x2="176" y2="222.5" /><text x="182" y="226.5">1</text>
+          <line x1="162" y1="163" x2="176" y2="163" /><text x="182" y="167">2</text>
+          <line x1="162" y1="103.5" x2="176" y2="103.5" /><text x="182" y="107.5">3</text>
+          <line x1="162" y1="44" x2="176" y2="44" /><text x="182" y="48">4</text>
+          <text x="182" y="292">cups</text>
+        </g>
+      </svg>
+      <p class="jug-note" id="jugNote"></p>
+
+      <p class="result" aria-live="polite"><span id="grams">120</span><span class="unit">g</span></p>
+      <p class="result-sub" id="resultSub" role="status">1 cup of atta (whole wheat flour)</p>
+
+      <div class="slider-row">
+        <input id="range" type="range" min="0" max="4" step="0.125" value="1" aria-label="Cups, from 0 to 4" />
+      </div>
+
+      <div class="controls">
+        <div class="field">
+          <label for="cupsIn">cups</label>
+          <input id="cupsIn" type="number" inputmode="decimal" min="0" step="0.125" value="1" autocomplete="off" spellcheck="false" placeholder="0" />
+        </div>
+        <div class="field">
+          <label for="gramsIn">grams</label>
+          <input id="gramsIn" type="number" inputmode="numeric" min="0" step="1" value="120" autocomplete="off" spellcheck="false" placeholder="0" />
+        </div>
+      </div>
+
+      <div class="quick" role="group" aria-label="Quick cup amounts">
+        <button type="button" data-cups="0.25">¼ cup</button>
+        <button type="button" data-cups="0.5">½ cup</button>
+        <button type="button" data-cups="0.75">¾ cup</button>
+        <button type="button" data-cups="1">1 cup</button>
+        <button type="button" data-cups="2">2 cups</button>
+      </div>
+
+      <div class="equivs" aria-label="Other measures">
+        <div><span class="eq-n" id="eqTbsp">16</span><span class="eq-l">tablespoons</span></div>
+        <div><span class="eq-n" id="eqTsp">48</span><span class="eq-l">teaspoons</span></div>
+        <div><span class="eq-n" id="eqMl">240</span><span class="eq-l">millilitres</span></div>
+      </div>
+    </div>
+
+    <div class="pick-col">
+      <p class="rubric">Choose a staple</p>
+      <div class="staples" id="staples"></div>
+    </div>
+  </section>
+
+  <section class="appendix">
+    <h2>Appendix — one cup of each, in grams</h2>
+    <div class="table" id="table"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="rule" aria-hidden="true"></div>
+  <p><b>Notes.</b> A household cup here means 240 ml. The steel cup in your kitchen may be smaller — around 150–180 ml — so if you use one of those, scale the answer down by a quarter to a third.</p>
+  <p>Weights are typical household measures: flours change with how loosely you pack the cup, so spoon and level rather than scoop. For baking, a kitchen scale beats any cup.</p>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var STAPLES = [
+    { n: 'Atta', s: 'whole wheat flour', g: 120, note: 'spooned in and levelled' },
+    { n: 'Maida', s: 'all-purpose flour', g: 125, note: 'spooned in and levelled, not packed' },
+    { n: 'Besan', s: 'gram flour', g: 100, note: 'spooned in and levelled' },
+    { n: 'Suji', s: 'rava / semolina', g: 170, note: 'filled and levelled' },
+    { n: 'Rice', s: 'raw, basmati or sona masoori', g: 185, note: 'filled and levelled' },
+    { n: 'Toor dal', s: 'or moong dal, dry', g: 200, note: 'filled and levelled' },
+    { n: 'Rajma', s: 'dry kidney beans', g: 185, note: 'filled and levelled' },
+    { n: 'Poha', s: 'flattened rice', g: 80, note: 'loosely filled, not pressed' },
+    { n: 'Oats', s: 'rolled oats', g: 90, note: 'filled and levelled' },
+    { n: 'Sugar', s: 'granulated', g: 200, note: 'filled and levelled' },
+    { n: 'Powdered sugar', s: 'icing sugar', g: 120, note: 'spooned in, lightly levelled' },
+    { n: 'Jaggery', s: 'grated', g: 200, note: 'lightly packed' },
+    { n: 'Salt', s: 'table salt', g: 290, note: 'filled and levelled' },
+    { n: 'Ghee', s: 'soft or melted', g: 215, note: 'poured to the line' },
+    { n: 'Oil', s: 'any cooking oil', g: 218, note: 'poured to the line' },
+    { n: 'Honey', s: 'or thick syrup', g: 340, note: 'filled to the line' },
+    { n: 'Milk', s: 'full fat or toned', g: 245, note: 'poured to the line' },
+    { n: 'Water', s: '', g: 240, note: 'poured to the line' },
+    { n: 'Curd', s: 'dahi', g: 245, note: 'spooned in, lightly levelled' },
+    { n: 'Coconut', s: 'freshly grated', g: 80, note: 'loosely filled' },
+    { n: 'Peanuts', s: 'shelled, raw', g: 145, note: 'filled to the top' },
+    { n: 'Almonds', s: 'whole, without skin', g: 140, note: 'filled to the top' },
+    { n: 'Cocoa', s: 'cocoa powder', g: 85, note: 'spooned in, not packed' },
+    { n: 'Cornflour', s: 'cornstarch', g: 125, note: 'spooned in and levelled' }
+  ];
+
+  var $ = function (id) { return document.getElementById(id); };
+  var nf0 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
+  var nf1 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 });
+  var nf2 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
+
+  var idx = 0;      // chosen staple
+  var cups = 1;     // number, or null when the field is empty
+
+  var els = {
+    grams: $('grams'), sub: $('resultSub'), jugFill: $('jugFill'), jugNote: $('jugNote'),
+    cupsIn: $('cupsIn'), gramsIn: $('gramsIn'), range: $('range'),
+    eqTbsp: $('eqTbsp'), eqTsp: $('eqTsp'), eqMl: $('eqMl'),
+    staples: $('staples'), table: $('table')
+  };
+
+  var JUG_TOP = 44, JUG_BOTTOM = 282, JUG_H = JUG_BOTTOM - JUG_TOP, JUG_MAX = 4;
+
+  /* ---------- formatting ---------- */
+  function gramsText(v) {
+    if (v >= 10) return nf0.format(v);
+    return nf1.format(v);
+  }
+  function trimNum(v) {
+    if (!isFinite(v)) return '';
+    return nf2.format(Math.round(v * 100) / 100);
+  }
+  var FR = [[1 / 8, '⅛'], [1 / 4, '¼'], [1 / 3, '⅓'], [3 / 8, '⅜'], [1 / 2, '½'],
+            [5 / 8, '⅝'], [2 / 3, '⅔'], [3 / 4, '¾'], [7 / 8, '⅞']];
+
+  function fracText(x) {
+    if (!isFinite(x)) return '—';
+    var whole = Math.floor(x + 1e-9);
+    var r = x - whole;
+    if (r > 1 - 0.03) { whole += 1; r = 0; }
+    if (r < 0.03) r = 0;
+    var glyph = '';
+    if (r > 0) {
+      var best = null, bd = 0.035;
+      for (var i = 0; i < FR.length; i++) {
+        var d = Math.abs(r - FR[i][0]);
+        if (d < bd) { bd = d; best = FR[i][1]; }
+      }
+      if (best === null) return trimNum(x);
+      glyph = best;
+    }
+    if (whole === 0 && glyph) return glyph;
+    if (whole === 0) return '0';
+    return whole + glyph;
+  }
+  function cupsText(x) {
+    return fracText(x) + (x > 1 + 1e-9 ? ' cups' : ' cup');
+  }
+
+  /* ---------- build the lists ---------- */
+  function buildLists() {
+    var sb = '', tb = '';
+    for (var i = 0; i < STAPLES.length; i++) {
+      var st = STAPLES[i];
+      sb += '<button type="button" class="staple" data-i="' + i + '" aria-pressed="false">' +
+              '<span class="n">' + st.n + '</span>' +
+              '<span class="g">' + st.g + ' g</span>' +
+            '</button>';
+      tb += '<button type="button" class="trow" data-i="' + i + '" aria-pressed="false">' +
+              '<span class="n">' + st.n + '</span>' +
+              '<span class="dots" aria-hidden="true"></span>' +
+              '<span class="g">' + st.g + ' g</span>' +
+            '</button>';
+    }
+    els.staples.innerHTML = sb;
+    els.table.innerHTML = tb;
+  }
+
+  function markPressed() {
+    var all = document.querySelectorAll('.staple, .trow');
+    for (var i = 0; i < all.length; i++) {
+      var on = Number(all[i].getAttribute('data-i')) === idx;
+      all[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
+  /* ---------- render ---------- */
+  function render() {
+    var st = STAPLES[idx];
+    var has = cups !== null && isFinite(cups) && cups > 0;
+    var g = has ? cups * st.g : 0;
+
+    els.grams.textContent = has ? gramsText(g) : '—';
+
+    if (has) {
+      els.sub.textContent = cupsText(cups) + ' of ' + st.n.toLowerCase() +
+        (st.s ? ' (' + st.s + ')' : '') + ' — ' + st.note;
+    } else {
+      els.sub.textContent = 'Nothing on the scale yet — drag the measure, or type an amount.';
+    }
+
+    /* jug fill */
+    var level = has ? Math.min(cups, JUG_MAX) / JUG_MAX : 0;
+    var h = JUG_H * level;
+    els.jugFill.setAttribute('y', String(JUG_BOTTOM - h));
+    els.jugFill.setAttribute('height', String(h));
+    els.jugNote.textContent = has && cups > JUG_MAX
+      ? 'The jug tops out at 4 cups — this is ' + cupsText(cups) + '.'
+      : '';
+
+    /* equivalents */
+    if (has) {
+      els.eqTbsp.textContent = trimNum(cups * 16);
+      els.eqTsp.textContent = trimNum(cups * 48);
+      els.eqMl.textContent = trimNum(cups * 240);
+    } else {
+      els.eqTbsp.textContent = '—';
+      els.eqTsp.textContent = '—';
+      els.eqMl.textContent = '—';
+    }
+
+    /* keep the inputs in step, but never fight the one being typed in */
+    if (document.activeElement !== els.cupsIn) {
+      els.cupsIn.value = cups === null ? '' : trimNum(cups);
+    }
+    if (document.activeElement !== els.gramsIn) {
+      els.gramsIn.value = has ? trimNum(g) : '';
+    }
+    if (document.activeElement !== els.range) {
+      els.range.value = has ? String(Math.min(cups, JUG_MAX)) : '0';
+    }
+
+    markPressed();
+  }
+
+  /* ---------- input wiring ---------- */
+  function onCupsInput() {
+    var v = parseFloat(els.cupsIn.value);
+    if (els.cupsIn.value.trim() === '' || isNaN(v)) cups = null;
+    else cups = Math.max(0, v);
+    render();
+  }
+  function onGramsInput() {
+    var st = STAPLES[idx];
+    var v = parseFloat(els.gramsIn.value);
+    if (els.gramsIn.value.trim() === '' || isNaN(v)) cups = null;
+    else if (v <= 0) cups = 0;
+    else cups = v / st.g;
+    render();
+  }
+  function onRange() {
+    var v = parseFloat(els.range.value);
+    cups = isNaN(v) ? 0 : v;
+    render();
+  }
+
+  els.cupsIn.addEventListener('input', onCupsInput);
+  els.gramsIn.addEventListener('input', onGramsInput);
+  els.range.addEventListener('input', onRange);
+
+  function blurSync(e) { render(); }
+  els.cupsIn.addEventListener('blur', blurSync);
+  els.gramsIn.addEventListener('blur', blurSync);
+
+  function enterBlur(e) {
+    if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); }
+  }
+  els.cupsIn.addEventListener('keydown', enterBlur);
+  els.gramsIn.addEventListener('keydown', enterBlur);
+
+  /* quick amounts */
+  els.staples.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.staple') : null;
+    if (!b) return;
+    idx = Number(b.getAttribute('data-i')) || 0;
+    render();
+  });
+  els.table.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.trow') : null;
+    if (!b) return;
+    idx = Number(b.getAttribute('data-i')) || 0;
+    render();
+    if (window.innerWidth < 820) {
+      var top = document.querySelector('.bench');
+      if (top && top.scrollIntoView) top.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  });
+  var quick = document.querySelector('.quick');
+  quick.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-cups]') : null;
+    if (!b) return;
+    cups = parseFloat(b.getAttribute('data-cups'));
+    render();
+  });
+
+  /* ---------- boot ---------- */
+  try {
+    var d = new Date();
+    $('today').textContent = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+  } catch (err) { /* keep the static date */ }
+
+  buildLists();
+  render();
+})();
+</script>
+</body>
+</html>

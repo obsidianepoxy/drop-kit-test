@@ -24,5 +24,18 @@
       "Instrument Serif",
       "IBM Plex Mono"
     ]
+  },
+  {
+    "slug": "cup-ledger",
+    "title": "Cup Ledger — Indian kitchen cups to grams",
+    "blurb": "Choose a staple — atta, dal, ghee, sugar — move the cup measure and read the weight in grams, plus tablespoons and millilitres.",
+    "category": "kitchen",
+    "theme": "editorial-print",
+    "date": "2026-12-30",
+    "file": "drops/cup-ledger/index.html",
+    "fonts": [
+      "Bricolage Grotesque",
+      "Space Mono"
+    ]
   }
 ]
