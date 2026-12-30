@@ -1,6 +1,7 @@
 name: daily drop
 
 on:
+  push:
   workflow_dispatch:
 
 jobs:
